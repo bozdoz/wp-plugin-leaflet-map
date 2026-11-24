@@ -210,8 +210,10 @@ class Leaflet_Map
 
         if (defined('WP_DEBUG') && WP_DEBUG) {
             $minified = '';
+            $script_version = LEAFLET_MAP__PLUGIN_VERSION . '.' . filemtime(LEAFLET_MAP__PLUGIN_DIR . 'scripts/construct-leaflet-map.js');
         } else {
             $minified = '.min';
+            $script_version = LEAFLET_MAP__PLUGIN_VERSION;
         }
 
         wp_register_script('leaflet_ajax_geojson_js', plugins_url(sprintf('scripts/leaflet-ajax-geojson%s.js', $minified), __FILE__), Array('tmcw_togeojson', 'leaflet_js'), LEAFLET_MAP__PLUGIN_VERSION, false);
@@ -219,7 +221,7 @@ class Leaflet_Map
         wp_register_script('leaflet_svg_icon_js', plugins_url(sprintf('scripts/leaflet-svg-icon%s.js', $minified), __FILE__), Array('leaflet_js'), LEAFLET_MAP__PLUGIN_VERSION, false);
         
         /* run a construct function in the document head for subsequent functions to use (it is lightweight) */
-        wp_register_script('wp_leaflet_map', plugins_url(sprintf('scripts/construct-leaflet-map%s.js', $minified), __FILE__), Array('leaflet_js'), LEAFLET_MAP__PLUGIN_VERSION, false);
+        wp_register_script('wp_leaflet_map', plugins_url(sprintf('scripts/construct-leaflet-map%s.js', $minified), __FILE__), Array('leaflet_js'), $script_version, false);
     }
 
     /**
@@ -357,6 +359,20 @@ class Leaflet_Map
     }
 
     /**
+     * Sanitize popup HTML and encode it for an inline JavaScript value.
+     *
+     * @param string $content Popup HTML.
+     * @return string JSON-encoded, sanitized HTML.
+     */
+    public function encode_popup_html($content)
+    {
+        return wp_json_encode(
+            wp_kses_post($content),
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+        ) ?: '""';
+    }
+
+    /**
      * Add Popups to Shapes
      *
      * used by leaflet-marker, leaflet-line and leaflet-circle
@@ -392,9 +408,7 @@ class Leaflet_Map
         $shortcoded = $message;
 
         $message = str_replace(array("\r\n", "\n", "\r"), '<br>', $message);
-        $message = wp_kses_post( $message );
-        // Encode sanitized HTML as a JavaScript value without decoding it again.
-        $message = wp_json_encode( $message, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+        $message = $this->encode_popup_html($message);
 
         // use with: add_filter('leaflet_map_popup_message', 'example_callback', 10, 3);
         // function takes default message, message after do_shortcode, and original/raw

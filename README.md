@@ -330,6 +330,12 @@ Includes all style options: See https://leafletjs.com/reference.html#path. Also,
 properties to the popups, use the inner content and curly brackets to substitute the values:
 `[leaflet-geojson]Field A = {field_a}[/leaflet-geojson]`.
 
+Popup HTML in shortcode content is filtered through WordPress's `wp_kses_post()`.
+Feature properties, including `popup_property` and table values, are displayed as text.
+To display an image from a feature property, use a template such as
+`[leaflet-geojson]<img src="{photo_url}" alt="{title}" width="50" height="50">[/leaflet-geojson]`.
+Image URL substitutions accept HTTP(S) and relative URLs; event handlers are removed.
+
 ### [leaflet-kml]
 
 Same idea as geojson (above), but takes KML files and loads [Mapbox's togeojson library](https://github.com/mapbox/togeojson)

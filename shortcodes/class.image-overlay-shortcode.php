@@ -18,7 +18,7 @@ require_once LEAFLET_MAP__PLUGIN_DIR . 'shortcodes/class.shortcode.php';
 class Leaflet_Image_Overlay_Shortcode extends Leaflet_Shortcode
 {
     protected $type = 'L.imageOverlay';
-    protected $default_src = 'https://maps.lib.utexas.edu/maps/historical/newark_nj_1922.jpg';
+    protected $default_src = 'https://leafletjs.com/examples/overlays/newark_nj_1922.jpg';
     protected $default_bounds = "40.712216,-74.22655;40.773941,-74.12544";
 
     /**

@@ -52,7 +52,6 @@ class Leaflet_Geojson_Shortcode extends Leaflet_Shortcode
 
         if ($content) {
             $content = str_replace(array("\r\n", "\n", "\r"), '<br>', $content);
-            $content = htmlspecialchars($content);
         }
 
         /* only required field for geojson; accept either src or source */
@@ -67,16 +66,12 @@ class Leaflet_Geojson_Shortcode extends Leaflet_Shortcode
         $circleMarker = empty($circleMarker) ? 0 : $circleMarker;
         $circleMarker = filter_var($circleMarker, FILTER_VALIDATE_BOOLEAN);
 
-        // shortcode content becomes popup text
-        $content_text = empty($content) ? '' : $content;
-        // alternatively, the popup_text attribute works as popup text
-        $popup_text = empty($popup_text) ? '' : $popup_text;
-        // choose which one takes priority (content_text)
-        $popup_text = empty($content_text) ? $popup_text : $content_text;
-
+        // Enclosed content takes priority. Decode legacy attribute markup before JSON encoding.
+        $popup_text = empty($content)
+            ? html_entity_decode(empty($popup_text) ? '' : $popup_text, ENT_QUOTES | ENT_HTML5, 'UTF-8')
+            : $content;
         $popup_property = empty($popup_property) ? '' : $popup_property;
-
-        $popup_text = trim($popup_text);
+        $popup_json_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 
         $table_view = filter_var(empty($table_view) ? 0 : $table_view, FILTER_VALIDATE_INT);
         
@@ -109,8 +104,8 @@ function onEachFeature (feature, layer) {
         text = window.WPLeafletMapPlugin.propsToTable(props);
     } else {
         text = popup_property
-            ? props[ popup_property ]
-            : window.WPLeafletMapPlugin.template(
+            ? window.WPLeafletMapPlugin.textPopup(props[ popup_property ])
+            : window.WPLeafletMapPlugin.templatePopup(
                 popup_text, 
                 feature.properties
             );
@@ -148,10 +143,8 @@ var layer = L.ajaxGeoJson(src.replace(ampersandRegex, '&'), {
 });
 var fitbounds = <?php echo $fitbounds ? '1' : '0'; ?>;
 var circleMarker = <?php echo $circleMarker ? '1' : '0'; ?>;
-var popup_text = window.WPLeafletMapPlugin.unescape("<?php echo esc_js(
-  $popup_text
-); ?>");
-var popup_property = "<?php echo esc_js($popup_property); ?>";
+var popup_text = <?php echo $this->LM->encode_popup_html(trim($popup_text)); ?>;
+var popup_property = <?php echo wp_json_encode($popup_property, $popup_json_flags) ?: '""'; ?>;
 var table_view = <?php echo $table_view; ?>;
 var group = window.WPLeafletMapPlugin.getCurrentGroup();
 var markerOptions = window.WPLeafletMapPlugin.getIconOptions(<?php echo $options; ?>);
