@@ -6,7 +6,7 @@ Contributors: bozdoz, hupe13, jannefleischer, remigr, gerital, sal0max, thibault
 Donate link: https://www.paypal.me/bozdoz
 Tags: leaflet, map, openstreetmap, mapquest, interactive
 Requires at least: 4.6
-Tested up to: 7.1.3
+Tested up to: 7.2
 Version: 3.4.8
 Stable tag: 3.4.8
 License: GPLv2
