@@ -102,13 +102,17 @@ function onEachFeature (feature, layer) {
     var text;
     if (table_view) {
         text = window.WPLeafletMapPlugin.propsToTable(props);
-    } else {
-        text = popup_property
-            ? window.WPLeafletMapPlugin.textPopup(props[ popup_property ])
-            : window.WPLeafletMapPlugin.templatePopup(
-                popup_text, 
-                feature.properties
-            );
+    } else if (popup_property) {
+        // Check the value before wrapping it in a truthy DOM element.
+        text = props[ popup_property ];
+        if (text) {
+            text = window.WPLeafletMapPlugin.textPopup(text);
+        }
+    } else if (popup_text) {
+        text = window.WPLeafletMapPlugin.templatePopup(
+            popup_text,
+            props
+        );
     }
     if (text) {
         layer.bindPopup( text );
