@@ -162,7 +162,7 @@ For more FAQs, please visit the [FAQ section on GitHub here](https://github.com/
 = 3.4.8 =
 * [Security] Fix stored cross-site scripting in shortcode popup content. Thanks to Athiwat Tiprasaharn (Jitlada) and Wordfence for the report.
 * [Bugfix] Replace the unavailable default WMS source with NASA GIBS Blue Marble imagery.
-* Tested with WordPress 7.1.3
+* Tested with WordPress 7.2
 
 = 3.4.7 =
 * Tested with WordPress 7.1
