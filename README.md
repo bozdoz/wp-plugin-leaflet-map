@@ -190,6 +190,10 @@ Then in the console, check the coordinates when you move the marker (should only
 Much the same as leaflet-map above, but for wms services and uses `src` for the service url, 
 `layer` for the layer name and `crs` for the coordination system (only supported by 
 leaflet: EPSG:3857 and EPSG:4326).
+
+The default source is [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/access-basics/),
+using Blue Marble imagery with shaded relief and bathymetry.
+
 ```
 [leaflet-wms source="https://your/wms/service?" layer="yourLayer" crs="EPSG:3857" zoom=1]
 ```
@@ -198,8 +202,8 @@ leaflet: EPSG:3857 and EPSG:4326).
 
 | Option            | Default                                   |
 | ----------------- | ----------------------------------------- |
-| `src`             | https://ows.mundialis.de/services/service? |
-| `layer `          | TOPO-OSM-WMS                              |
+| `src`             | https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi? |
+| `layer `          | BlueMarble_ShadedRelief_Bathymetry          |
 | `crs `            | EPSG:3857                                 |
 | `zoom`            | 12                                        |
 | `height`          | 250                                       |
@@ -210,7 +214,7 @@ leaflet: EPSG:3857 and EPSG:4326).
 | `doubleclickzoom` | 0 (false)                                 |
 | `min_zoom`        | 0                                         |
 | `max_zoom`        | 20                                        |
-| `attribution`     | ©Leaflet ©OpenStreetMap                   |
+| `attribution`     | NASA GIBS (for the default source and layer) |
 | `lat`             | 0                                         |
 | `lng`             | 0                                         |
 
@@ -325,6 +329,12 @@ Or you can add a geojson shape via a url:
 Includes all style options: See https://leafletjs.com/reference.html#path. Also, if you want to add feature
 properties to the popups, use the inner content and curly brackets to substitute the values:
 `[leaflet-geojson]Field A = {field_a}[/leaflet-geojson]`.
+
+Popup HTML in shortcode content is filtered through WordPress's `wp_kses_post()`.
+Feature properties, including `popup_property` and table values, are displayed as text.
+To display an image from a feature property, use a template such as
+`[leaflet-geojson]<img src="{photo_url}" alt="{title}" width="50" height="50">[/leaflet-geojson]`.
+Image URL substitutions accept HTTP(S) and relative URLs; event handlers are removed.
 
 ### [leaflet-kml]
 

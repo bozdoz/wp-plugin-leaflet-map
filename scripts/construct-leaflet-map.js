@@ -176,6 +176,81 @@
       return mg;
     };
 
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, function (character) {
+        return {
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+        }[character];
+      });
+    }
+
+    /** Remote property HTML is data, never markup. */
+    this.textPopup = function (value) {
+      var container = document.createElement('div');
+      container.textContent = value == null ? '' : String(value);
+      return container;
+    };
+
+    /**
+     * The template has already passed through wp_kses_post() in PHP.
+     * Parse it inertly, then insert feature values without parsing them as HTML.
+     */
+    this.templatePopup = function (html, data) {
+      var template = document.createElement('template');
+      var container = document.createElement('div');
+      if (!('content' in template)) {
+        container.textContent = interpolate(html, data);
+        return container;
+      }
+      template.innerHTML = html;
+
+      function fill(node) {
+        if (node.nodeType === 3) {
+          node.textContent = interpolate(node.textContent, data);
+        } else if (node.nodeType === 1) {
+          // Only these attributes accept feature substitutions. In particular,
+          // never substitute into CSS, event handlers or attribute names.
+          var attributes = Array.prototype.slice.call(node.attributes);
+          for (var i = 0; i < attributes.length; i++) {
+            var attribute = attributes[i];
+            var name = attribute.name;
+            if (attribute.value.search(templateRe) === -1) {
+              continue;
+            }
+            if (!/^(alt|title|width|height|href|src)$/.test(name)) {
+              node.removeAttribute(name);
+              continue;
+            }
+            var value = interpolate(attribute.value, data);
+            if (name === 'href' || name === 'src') {
+              // Resolve relative URLs and normalize obfuscated schemes before
+              // checking. Escaping quotes alone cannot stop javascript: URLs.
+              var url = document.createElement('a');
+              url.href = value;
+              var allowed =
+                name === 'src' ? /^(https?:)$/i : /^(https?:|mailto:|tel:)$/i;
+              if (!allowed.test(url.protocol)) {
+                node.removeAttribute(name);
+                continue;
+              }
+            }
+            node.setAttribute(name, value);
+          }
+        }
+        for (var child = node.firstChild; child; child = child.nextSibling) {
+          fill(child);
+        }
+      }
+
+      fill(template.content);
+      container.appendChild(template.content);
+      return container;
+    };
+
     /** Adds all properties as a table-view for GeoJSON popups */
     this.propsToTable = function (props) {
       var prop;
@@ -191,8 +266,8 @@
 
       for (var i = 0, len = keys.length; i < len; i++) {
         var key = keys[i];
-        output += '<tr><td>' + key + '</td>';
-        output += '<td>' + props[key] + '</td></tr>';
+        output += '<tr><td>' + escapeHTML(key) + '</td>';
+        output += '<td>' + escapeHTML(props[key]) + '</td></tr>';
       }
 
       output += '</table>';
@@ -223,9 +298,10 @@
     }
 
     var unescape = (this.unescape = function (str) {
-      var div = document.createElement('div');
-      div.innerHTML = str;
-      return div.innerText || str;
+      // Decode entities in template keys without parsing them as markup.
+      var textarea = document.createElement('textarea');
+      textarea.innerHTML = str.replace(/</g, '&lt;');
+      return textarea.value;
     });
 
     var templateRe = /\{ *(.*?) *\}/g;
@@ -238,7 +314,7 @@
      * @param {string} str
      * @param {object} data e.g. feature.properties
      */
-    this.template = function (str, data) {
+    function interpolate(str, data, escapeValues) {
       if (data == null) {
         return str;
       }
@@ -249,8 +325,12 @@
         if (value == null) {
           return obj.default || match;
         }
-        return value;
+        return escapeValues ? escapeHTML(value) : String(value);
       });
+    }
+
+    this.template = function (str, data) {
+      return interpolate(str, data, true);
     };
 
     /** used in strToPath */
