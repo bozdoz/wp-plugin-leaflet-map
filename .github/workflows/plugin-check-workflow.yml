@@ -1,0 +1,52 @@
+name: Plugin Check
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  plugin-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build plugin
+        env:
+          PLUGIN_BUILD_DIR: ${{ runner.temp }}/leaflet-map
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          mkdir -p "$PLUGIN_BUILD_DIR"
+          # Preserve the file set used by the existing SVN release workflow.
+          cp -r -- * "$PLUGIN_BUILD_DIR/"
+          cd "$PLUGIN_BUILD_DIR/scripts"
+          rm -f -- *.min.js
+          for file in *.js; do
+            npx --yes esbuild@0.25.0 --minify "$file" --outfile="${file%.js}.min.js"
+          done
+          export VERSION="${RELEASE_TAG:-v$(node -p "require('../package.json').version")}"
+          node <<'NODE'
+          const fs = require('node:fs');
+          const file = 'construct-leaflet-map.min.js';
+          fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('{{VERSION}}', process.env.VERSION));
+          NODE
+      - name: Run Plugin Check
+        uses: wordpress/plugin-check-action@v1
+        with:
+          build-dir: ${{ runner.temp }}/leaflet-map
+          slug: leaflet-map
+          repo-token: ''
+      - name: Upload checked plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: leaflet-map-build
+          path: ${{ runner.temp }}/leaflet-map/
+          if-no-files-found: error

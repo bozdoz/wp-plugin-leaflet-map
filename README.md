@@ -90,6 +90,16 @@ To completely remove:
 npm run destroy
 ```
 
+GitHub Actions runs [Plugin Check](https://github.com/WordPress/plugin-check-action)
+on every pull request and push to `master`, and it can also be run manually from
+the Actions tab. It checks a built copy of the plugin, including minified scripts.
+Errors fail the check; warnings remain visible without failing it. Reports are
+available as annotations and downloadable artifacts on the workflow run.
+
+Tagged releases run the same check alongside Jest. Publishing to WordPress SVN
+requires both jobs to pass and uses the checked build artifact without rebuilding
+it. The readme-only Update Workflow is unchanged.
+
 That's all for now! Thanks!
 
 ## Available Shortcodes

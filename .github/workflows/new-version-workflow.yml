@@ -10,6 +10,8 @@ on:
       - v*
 
 jobs:
+  plugin-check:
+    uses: ./.github/workflows/plugin-check-workflow.yml
   test:
     container:
       image: node:22-alpine
@@ -19,7 +21,7 @@ jobs:
       - run: npm ci
       - run: npm test
   new-version:
-    needs: test
+    needs: [test, plugin-check]
     if: ${{ !contains(github.event.head_commit.message, 'NO_DEPLOY') }}
     container:
       image: alpine:3.21
@@ -27,29 +29,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # setup
-      - run: apk add --no-cache subversion curl
-      - run: curl -fsSL https://esbuild.github.io/dl/v0.25.0 | sh && mv esbuild /usr/bin
+      - run: apk add --no-cache subversion
       - run: svn co -q https://plugins.svn.wordpress.org/leaflet-map /repo
       - run: rm -rf /repo/trunk/*
-      - run: cp -r * /repo/trunk
-      - run: |
-          cd /repo
-          pwd 
-          ls
-          ls trunk
-          # minify js
-          cd trunk/scripts
-          rm -f *.min.js
-          for file in *.js; do 
-          esbuild --minify $file --outfile="$(basename $file .js).min.js";
-          done
-          TAG="${{ github.ref_name }}"
-          sed -i "s/{{VERSION}}/${TAG}/g" construct-leaflet-map.min.js;
-      - run: |
+      - name: Download checked plugin
+        uses: actions/download-artifact@v4
+        with:
+          name: leaflet-map-build
+          path: /repo/trunk
+      - env:
+          TAG: ${{ github.ref_name }}
+          SVN_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          SVN_USER: ${{ secrets.SVN_USER }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
           cd /repo
           # add all svn
           svn add --force .
           # new tag
-          TAG="${{ github.event.ref }}"
-          svn cp trunk tags/${TAG//refs\/tags\/v}
-          svn ci -m "${{ github.event.head_commit.message }}" --username ${{ secrets.SVN_USER }} --password ${{ secrets.SVN_PASSWORD }}
+          svn cp trunk "tags/${TAG#v}"
+          svn ci -m "$SVN_COMMIT_MESSAGE" --username "$SVN_USER" --password "$SVN_PASSWORD"
