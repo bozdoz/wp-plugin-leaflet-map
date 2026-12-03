@@ -35,7 +35,11 @@ jobs:
       - run: svn co -q https://plugins.svn.wordpress.org/leaflet-map /repo
       - run: rm -rf /repo/trunk/*
       - run: cp -r * /repo/trunk
-      - run: |
+      - env:
+          SVN_MESSAGE: ${{ github.event.head_commit.message }}
+          SVN_USER: ${{ secrets.SVN_USER }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
           cd /repo
           # get version
           VERSION=$(grep -m 1 Version ./trunk/readme.txt | cut -d' ' -f2)
@@ -46,4 +50,4 @@ jobs:
           svn cp trunk tags/${VERSION}
           # add all svn
           svn add --force .
-          svn ci -m "${{ github.event.head_commit.message }}" --username ${{ secrets.SVN_USER }} --password ${{ secrets.SVN_PASSWORD }}
+          svn ci -m "$SVN_MESSAGE" --username "$SVN_USER" --password "$SVN_PASSWORD"

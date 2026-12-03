@@ -32,7 +32,14 @@ jobs:
       - run: svn co -q https://plugins.svn.wordpress.org/leaflet-map /repo
       - run: rm -rf /repo/trunk/*
       - run: cp -r * /repo/trunk
-      - run: |
+      - env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          # The tag is used in a sed expression and an SVN path.
+          if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+$'; then
+            echo 'Expected a release tag in the form v1.2.3' >&2
+            exit 1
+          fi
           cd /repo
           pwd 
           ls
@@ -43,13 +50,16 @@ jobs:
           for file in *.js; do 
           esbuild --minify $file --outfile="$(basename $file .js).min.js";
           done
-          TAG="${{ github.ref_name }}"
           sed -i "s/{{VERSION}}/${TAG}/g" construct-leaflet-map.min.js;
-      - run: |
+      - env:
+          TAG: ${{ github.ref_name }}
+          SVN_MESSAGE: ${{ github.event.head_commit.message }}
+          SVN_USER: ${{ secrets.SVN_USER }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
           cd /repo
           # add all svn
           svn add --force .
           # new tag
-          TAG="${{ github.event.ref }}"
-          svn cp trunk tags/${TAG//refs\/tags\/v}
-          svn ci -m "${{ github.event.head_commit.message }}" --username ${{ secrets.SVN_USER }} --password ${{ secrets.SVN_PASSWORD }}
+          svn cp trunk "tags/${TAG#v}"
+          svn ci -m "$SVN_MESSAGE" --username "$SVN_USER" --password "$SVN_PASSWORD"
