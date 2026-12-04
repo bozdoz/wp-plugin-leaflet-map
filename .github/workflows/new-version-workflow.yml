@@ -1,5 +1,8 @@
 name: New Version Workflow
 
+permissions:
+  contents: read
+
 concurrency:
   group: deployments
   cancel-in-progress: false
@@ -16,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - run: npm ci
       - run: npm test
   new-version:
@@ -26,30 +31,48 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate release tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+$'; then
+            echo 'Expected a release tag in the form v1.2.3' >&2
+            exit 1
+          fi
       # setup
       - run: apk add --no-cache subversion curl
       - run: curl -fsSL https://esbuild.github.io/dl/v0.25.0 | sh && mv esbuild /usr/bin
       - run: svn co -q https://plugins.svn.wordpress.org/leaflet-map /repo
       - run: rm -rf /repo/trunk/*
       - run: cp -r * /repo/trunk
-      - run: |
+      - env:
+          TAG: ${{ github.ref_name }}
+        run: |
           cd /repo
-          pwd 
+          pwd
           ls
           ls trunk
           # minify js
           cd trunk/scripts
           rm -f *.min.js
-          for file in *.js; do 
-          esbuild --minify $file --outfile="$(basename $file .js).min.js";
+          for file in *.js; do
+          esbuild --minify "$file" --outfile="$(basename "$file" .js).min.js";
           done
-          TAG="${{ github.ref_name }}"
           sed -i "s/{{VERSION}}/${TAG}/g" construct-leaflet-map.min.js;
-      - run: |
+      - env:
+          TAG: ${{ github.ref_name }}
+        run: |
           cd /repo
           # add all svn
           svn add --force .
           # new tag
-          TAG="${{ github.event.ref }}"
-          svn cp trunk tags/${TAG//refs\/tags\/v}
-          svn ci -m "${{ github.event.head_commit.message }}" --username ${{ secrets.SVN_USER }} --password ${{ secrets.SVN_PASSWORD }}
+          svn cp trunk "tags/${TAG#v}"
+      - name: Commit to WordPress.org
+        env:
+          SVN_USER: ${{ secrets.SVN_USER }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          cd /repo
+          svn ci -m "Deploy leaflet-map from $GITHUB_SHA" --username "$SVN_USER" --password "$SVN_PASSWORD" --non-interactive --no-auth-cache

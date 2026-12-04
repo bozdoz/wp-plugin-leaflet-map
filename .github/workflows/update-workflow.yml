@@ -1,17 +1,20 @@
 name: Update Workflow
 
+permissions:
+  contents: read
+
 concurrency:
   group: deployments
   cancel-in-progress: false
 
 on:
-  workflow_dispatch:    
+  workflow_dispatch:
   push:
     branches:
       - master
     tags-ignore:
       - '**'
-    # only triggers on solo readme commits basically
+    # Runs when a matching text file changes, even alongside other files.
     paths:
       - '*.txt'
       - '!languages/**'
@@ -25,11 +28,14 @@ on:
 
 jobs:
   update:
+    if: github.ref == 'refs/heads/master'
     container:
       image: alpine:3.21
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       # setup
       - run: apk add --no-cache subversion
       - run: svn co -q https://plugins.svn.wordpress.org/leaflet-map /repo
@@ -39,11 +45,20 @@ jobs:
           cd /repo
           # get version
           VERSION=$(grep -m 1 Version ./trunk/readme.txt | cut -d' ' -f2)
-          # stop if we didn't get the version
-          if [[ -z "$VERSION" ]]; then exit 1; fi
+          # reject invalid versions before changing SVN paths
+          if ! printf '%s\n' "$VERSION" | grep -Eq '^[0-9]+[.][0-9]+[.][0-9]+$'; then
+            echo 'Expected a version in the form 1.2.3' >&2
+            exit 1
+          fi
           # update tagged
-          svn rm tags/${VERSION}
-          svn cp trunk tags/${VERSION}
+          svn rm "tags/${VERSION}"
+          svn cp trunk "tags/${VERSION}"
           # add all svn
           svn add --force .
-          svn ci -m "${{ github.event.head_commit.message }}" --username ${{ secrets.SVN_USER }} --password ${{ secrets.SVN_PASSWORD }}
+      - name: Commit to WordPress.org
+        env:
+          SVN_USER: ${{ secrets.SVN_USER }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          cd /repo
+          svn ci -m "Deploy leaflet-map from $GITHUB_SHA" --username "$SVN_USER" --password "$SVN_PASSWORD" --non-interactive --no-auth-cache
