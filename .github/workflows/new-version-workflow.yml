@@ -10,16 +10,18 @@ on:
       - v*
 
 jobs:
+  plugin-check:
+    uses: ./.github/workflows/plugin-check-workflow.yml
   test:
     container:
       image: node:22-alpine
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: npm ci --ignore-scripts
+      - run: npm ci
       - run: npm test
   new-version:
-    needs: test
+    needs: [test, plugin-check]
     if: ${{ !contains(github.event.head_commit.message, 'NO_DEPLOY') }}
     container:
       image: alpine:3.21
@@ -27,51 +29,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # setup
-      - run: apk add --no-cache subversion curl
-      - name: Download and verify esbuild
-        run: |
-          tmp_dir=$(mktemp -d)
-          trap 'rm -rf "$tmp_dir"' EXIT
-
-          # ubuntu-latest uses Linux x64. Pin the SHA-512 published by npm for this archive.
-          esbuild_sha512=f7297dd6b1f0fdca70302372b540f1c23d978c5a7130bd32f4700e1fda4d5500e942b0711f2d350f1faf68cbb437508a6bf473043da1078bbffe77dcf927770b
-          archive="$tmp_dir/esbuild.tgz"
-          curl -fsSL --proto '=https' --proto-redir '=https' \
-            -o "$archive" https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.25.0.tgz
-          printf '%s  %s\n' "$esbuild_sha512" "$archive" | sha512sum -c -
-          tar -xzf "$archive" -C "$tmp_dir" package/bin/esbuild
-          mv "$tmp_dir/package/bin/esbuild" /usr/bin/esbuild
+      - run: apk add --no-cache subversion
       - run: svn co -q https://plugins.svn.wordpress.org/leaflet-map /repo
       - run: rm -rf /repo/trunk/*
-      - run: cp -r * /repo/trunk
+      - name: Download checked plugin
+        uses: actions/download-artifact@v4
+        with:
+          name: leaflet-map-build
+          path: /repo/trunk
       - env:
           TAG: ${{ github.ref_name }}
+          SVN_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          SVN_USER: ${{ secrets.SVN_USER }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
         run: |
-          # The tag is used in a sed expression and an SVN path.
+          # The tag is used in an SVN path.
           if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+$'; then
             echo 'Expected a release tag in the form v1.2.3' >&2
             exit 1
           fi
           cd /repo
-          pwd 
-          ls
-          ls trunk
-          # minify js
-          cd trunk/scripts
-          rm -f *.min.js
-          for file in *.js; do 
-          esbuild --minify $file --outfile="$(basename $file .js).min.js";
-          done
-          sed -i "s/{{VERSION}}/${TAG}/g" construct-leaflet-map.min.js;
-      - env:
-          TAG: ${{ github.ref_name }}
-          SVN_MESSAGE: ${{ github.event.head_commit.message }}
-          SVN_USER: ${{ secrets.SVN_USER }}
-          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
-        run: |
-          cd /repo
           # add all svn
           svn add --force .
           # new tag
           svn cp trunk "tags/${TAG#v}"
-          svn ci -m "$SVN_MESSAGE" --username "$SVN_USER" --password "$SVN_PASSWORD"
+          svn ci -m "$SVN_COMMIT_MESSAGE" --username "$SVN_USER" --password "$SVN_PASSWORD"
