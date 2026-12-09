@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm test
   new-version:
     needs: test
@@ -28,7 +28,19 @@ jobs:
       - uses: actions/checkout@v4
       # setup
       - run: apk add --no-cache subversion curl
-      - run: curl -fsSL https://esbuild.github.io/dl/v0.25.0 | sh && mv esbuild /usr/bin
+      - name: Download and verify esbuild
+        run: |
+          tmp_dir=$(mktemp -d)
+          trap 'rm -rf "$tmp_dir"' EXIT
+
+          # ubuntu-latest uses Linux x64. Pin the SHA-512 published by npm for this archive.
+          esbuild_sha512=f7297dd6b1f0fdca70302372b540f1c23d978c5a7130bd32f4700e1fda4d5500e942b0711f2d350f1faf68cbb437508a6bf473043da1078bbffe77dcf927770b
+          archive="$tmp_dir/esbuild.tgz"
+          curl -fsSL --proto '=https' --proto-redir '=https' \
+            -o "$archive" https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.25.0.tgz
+          printf '%s  %s\n' "$esbuild_sha512" "$archive" | sha512sum -c -
+          tar -xzf "$archive" -C "$tmp_dir" package/bin/esbuild
+          mv "$tmp_dir/package/bin/esbuild" /usr/bin/esbuild
       - run: svn co -q https://plugins.svn.wordpress.org/leaflet-map /repo
       - run: rm -rf /repo/trunk/*
       - run: cp -r * /repo/trunk
