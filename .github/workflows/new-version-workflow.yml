@@ -43,6 +43,11 @@ jobs:
           SVN_USER: ${{ secrets.SVN_USER }}
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
         run: |
+          # The tag is used in an SVN path.
+          if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+$'; then
+            echo 'Expected a release tag in the form v1.2.3' >&2
+            exit 1
+          fi
           cd /repo
           # add all svn
           svn add --force .

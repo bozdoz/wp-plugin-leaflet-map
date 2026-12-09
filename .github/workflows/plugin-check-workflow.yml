@@ -18,8 +18,22 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          # npm 11.10+ is required for --min-release-age.
           node-version: '24'
+      - name: Download and verify esbuild
+        run: |
+          tmp_dir=$(mktemp -d)
+          trap 'rm -rf "$tmp_dir"' EXIT
+
+          # ubuntu-latest uses Linux x64. Pin the SHA-512 published by npm for this archive.
+          esbuild_sha512=f7297dd6b1f0fdca70302372b540f1c23d978c5a7130bd32f4700e1fda4d5500e942b0711f2d350f1faf68cbb437508a6bf473043da1078bbffe77dcf927770b
+          archive="$tmp_dir/esbuild.tgz"
+          curl -fsSL --proto '=https' --proto-redir '=https' \
+            -o "$archive" https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.25.0.tgz
+          printf '%s  %s\n' "$esbuild_sha512" "$archive" | sha512sum -c -
+          tar -xzf "$archive" -C "$tmp_dir" package/bin/esbuild
+          mkdir -p "$RUNNER_TEMP/esbuild"
+          mv "$tmp_dir/package/bin/esbuild" "$RUNNER_TEMP/esbuild/"
+          printf '%s\n' "$RUNNER_TEMP/esbuild" >> "$GITHUB_PATH"
       - name: Build plugin
         env:
           PLUGIN_BUILD_DIR: ${{ runner.temp }}/leaflet-map
@@ -31,7 +45,7 @@ jobs:
           cd "$PLUGIN_BUILD_DIR/scripts"
           rm -f -- *.min.js
           for file in *.js; do
-            npx --yes --ignore-scripts --min-release-age=30 esbuild@0.25.0 --minify "$file" --outfile="${file%.js}.min.js"
+            esbuild --minify "$file" --outfile="${file%.js}.min.js"
           done
           export VERSION="${RELEASE_TAG:-v$(node -p "require('../package.json').version")}"
           node <<'NODE'
