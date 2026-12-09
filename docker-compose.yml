@@ -49,7 +49,7 @@ services:
       - ./themes:/var/www/html/wp-content/themes
       # - ./plugins:/var/www/html/wp-content/plugins
     ports:
-      - ${WP_PORT:-1234}:80
+      - "127.0.0.1:${WP_PORT:-1234}:80"
     restart: always
     environment:
       WORDPRESS_DB_USER: wordpress
